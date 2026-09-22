@@ -182,8 +182,11 @@ export function buildAgentActionsList(
   }
   if (active) {
     // US-29: a workflow run has no session to steer — it takes input when it is created and nothing
-    // after. Stopping it is offered because the endpoint does answer a stop.
-    if (!record.workflow) items.push({ value: "steer", label: "Steer" });
+    // after. Steer also only exists for a run that owns a session: a queued agent has no session
+    // yet, and manager.steer always rejects it.
+    if (!record.workflow && record.lifecycle.status === "running") {
+      items.push({ value: "steer", label: "Steer" });
+    }
     items.push({ value: "stop", label: "Stop" });
   } else {
     items.push({ value: "clear", label: "Clear" });

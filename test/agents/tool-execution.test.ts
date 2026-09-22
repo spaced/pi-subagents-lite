@@ -624,6 +624,40 @@ describe("executeAgentTool — cross-repo trust gate", () => {
     expect(spawnOptions.projectTrusted).toBe(true);
     expect(mockDiscoverNewAgents).toHaveBeenCalledWith("/repo-b/.pi/agents");
   });
+
+  it("passes sameRepo: true and spawns with projectTrusted: true when the resolver returns true", async () => {
+    crossRepoValidation(true);
+    await executeAgentTool("tc-tr-4", makeParams({ worktree_path: "/wt/feature" }), undefined, undefined, ctx);
+
+    expect(mockResolveSubagentTrust).toHaveBeenCalledWith(expect.objectContaining({ sameRepo: true }));
+    const spawnOptions = mockSpawn.mock.calls[0][4];
+    expect(spawnOptions.projectTrusted).toBe(true);
+    expect(ctx.ui.notify).not.toHaveBeenCalled();
+  });
+
+  it("spawns trusted for a cross-repo target when the trust resolver returns true (no warning)", async () => {
+    crossRepoValidation(false);
+    mockResolveSubagentTrust.mockReturnValue(true);
+
+    await executeAgentTool("tc-tr-5", makeParams({ worktree_path: "/repo-b" }), undefined, undefined, ctx);
+
+    const spawnOptions = mockSpawn.mock.calls[0][4];
+    expect(spawnOptions.projectTrusted).toBe(true);
+    expect(ctx.ui.notify).not.toHaveBeenCalled();
+  });
+
+  it("inherits the parent session's untrusted state for a spawn without a worktree", async () => {
+    const untrustedCtx = asExtensionContext({
+      ...fakeCtx(),
+      isProjectTrusted: () => false,
+      ui: { notify: vi.fn() },
+    });
+
+    await executeAgentTool("tc-tr-6", makeParams({}), undefined, undefined, untrustedCtx);
+
+    const spawnOptions = mockSpawn.mock.calls[0][4];
+    expect(spawnOptions.projectTrusted).toBe(false);
+  });
 });
 
 describe("executeAgentTool — foreground error result", () => {
