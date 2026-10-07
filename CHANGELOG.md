@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Subagent's `skills` and `preload_skills` can name a skill contributed by a configured **Pi package**, resolved wherever Pi finds it. See [frontmatter reference](README.md#frontmatter-reference).
 - An agent using `preload_skills` still sees its other skills listed.
 - A Subagent no longer receives skills from an **untrusted** project, matching how its [other project resources](README.md#worktree-paths-and-trust) are ignored.
+- **Widget navigation (↓) works with always-visible overlay extensions present.** `isEditorFocused()` keyed off `tui.hasOverlay()`, which is true for *any* visible overlay — so an always-visible, non-focus-taking overlay (e.g. a user's rail extension) permanently reported the editor as unfocused and the ↓ key could never activate agent navigation. The check now keys off the focused component only: an overlay that takes focus (viewer, model picker) unfocuses the editor, while an unfocused overlay leaves it focused.
 
 ## [1.20.0] - 2026-11-24
 

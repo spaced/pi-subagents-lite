@@ -73,7 +73,6 @@ export type UICtx = {
 interface TUI {
   terminal: { columns: number };
   requestRender?(): void;
-  hasOverlay?(): boolean;
 }
 /** A visual block: one header line plus zero or more metadata lines. */
 interface RenderBlock {
@@ -506,14 +505,21 @@ export class AgentWidget {
    */
   isEditorFocused(): boolean {
     const tui = this.tui;
-    if (!tui || tui.hasOverlay?.()) return false;
-    // Menus (ctx.ui.select/confirm) replace the editor in editorContainer, so check the focused
-    // component itself: the editor is the only one with getText() + setText().
-    const focused = (tui as { focusedComponent?: unknown }).focusedComponent as
-      | { getText?: unknown; setText?: unknown }
-      | null
-      | undefined;
-    return typeof focused?.getText === "function" && typeof focused.setText === "function";
+    // No TUI yet: nothing to ask, and guessing "yes" would make the input
+    // listener take Escape from whatever is really focused.
+    if (!tui) return false;
+    // The focused component is the source of truth: menus (ctx.ui.select/confirm)
+    // replace the editor in editorContainer, and focused overlays (ConversationViewer,
+    // model picker) take focus from it. Always-visible overlays that do NOT take
+    // focus (e.g. user rail extensions) leave the editor focused, so a hasOverlay()
+    // check here would wrongly block navigation.
+    // Duck-typing: Editor is the only component with getText() + setText().
+    const focused = (tui as { focusedComponent?: unknown }).focusedComponent;
+    if (focused == null) return true;
+    return (
+      typeof (focused as { getText?: unknown })?.getText === "function" &&
+      typeof (focused as { setText?: unknown })?.setText === "function"
+    );
   }
   /** Set the UI context (grabbed from first tool execution). */
   setUICtx(ctx: UICtx) {
