@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `AgentStatus` and `MessageAgent`'s unknown-agent report list one agent per line, with `description`, `worktree_path`, and a workflow `branch` when set.
+- **Actor-based communication (`Tell`).** Every session — the parent and each subagent — can address the others: `Tell({ to, message })` is fire-and-forget, delivered when the target finishes its current turn (a settled target with a live session is continued with its own context). `to` is `"parent"` (child sessions only) or an agent id, so the channel works parent → subagent, subagent → parent, and sibling → sibling. Messages to a busy parent are steering input and to an idle parent a follow-up; a child that tells its parent is promoted to background first (a foreground child's parent is parked in the Agent tool and could never read the message). Every delivered message carries the sender's actor id — an agent's own short id, or the parent session's actor id — so the target always knows who told it.
+- `AgentStatus` and `Tell`'s unknown-agent report list one agent per line, with `description`, `worktree_path`, and a workflow `branch` when set.
+- **Subagents know their actor identity.** Each subagent's system prompt now carries a `Your agent id:` line — the same short id `AgentStatus` prints and `Tell` addresses — and a `Your parent actor id:` line naming the parent session's actor id, the same id the parent's `Tell` messages carry, so a subagent knows both who it is and who spawned it.
 - Processes a subagent's `bash` calls leave running are stopped when its run ends and again when its session is disposed. See [Agent tools](README.md#agent-tools).
 
 ### Changed
 
-- `MessageAgent` deliveries and Subagent/Workflow completion notifications now name their source and state the user did not write them.
+- `Tell` deliveries and Subagent/Workflow completion notifications now name their source and state the user did not write them.
 - Agent and Workflow details follow the **Compact tool calls** and **Ungrouped tools** settings.
 - Nested tool calls render individually, update live while a tool runs, and toggle their code or arguments on click.
 - `systemPromptMode` now defaults to `inherit`: a new install gives subagents the parent's system prompt instead of the minimal generic one.
@@ -22,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Details fold a finished turn into one row, leaving the turn in progress at full size. See `CONTEXT.md` → **Turn fold**.
 - With **Compact tool calls** on, a click opens or folds a run summary, finished turn, or node header; ungrouped calls still toggle their arguments. With it off, a click toggles any settled call.
 - The details header shows the same fields as the Agent card, filtered by the card's visibility.
-- An expanded `Agent` card and an expanded completion card render the answer as Markdown.
+- An expanded `Agent` card and a settled completion card render the answer as Markdown.
+- **`MessageAgent` is replaced by `Tell`.** `Tell` is its direct successor — same manager steer/continue seam, the same rich `subagent-message` to the parent, and the same background promotion when active — now addressed with a `to` parameter so a child can target `"parent"` or a sibling by id. The default `ungroupedTools` list names `Tell` in place of `MessageAgent`.
 
 ### Fixed
 

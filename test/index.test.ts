@@ -271,31 +271,36 @@ describe("message renderer registration", () => {
 /* ------------------------------------------------------------------ */
 
 describe("tool registration", () => {
-  it("registers Agent, StopAgent, MessageAgent, and AgentStatus tools", () => {
+  it("registers Agent, StopAgent, Tell, and AgentStatus tools", () => {
     const names = api.tools.map((t) => t.name);
-    expect(names).toEqual(["Agent", "StopAgent", "MessageAgent", "AgentStatus"]);
+    expect(names).toEqual(["Agent", "StopAgent", "Tell", "AgentStatus"]);
   });
 
   it("registers no Workflow tool while workflows are off", () => {
     expect(findTool(api, "Workflow")).toBeUndefined();
   });
 
-  it("registers the subagent tools with the dot description", () => {
-    for (const toolName of ["Agent", "StopAgent", "MessageAgent", "AgentStatus"]) {
+  it("keeps the dot description on the schema-defined tools", () => {
+    for (const toolName of ["Agent", "StopAgent", "AgentStatus"]) {
       expect(findTool(api, toolName)!.description).toBe(".");
     }
   });
 
-  it("registers a result renderer on the tools that report one status line", () => {
-    const withRenderResult = api.tools.filter((t) => t.renderResult).map((t) => t.name);
-    expect(withRenderResult).toEqual(["Agent", "StopAgent", "MessageAgent"]);
+  it("carries routing guidance in the Tell description", () => {
+    expect(findTool(api, "Tell")!.description).not.toBe(".");
   });
 
-  it("registers MessageAgent with no prompt snippet or guidelines and exactly its two required params", () => {
-    const tool = findTool(api, "MessageAgent")!;
+  it("registers a result renderer on the tools that report one status line", () => {
+    const withRenderResult = api.tools.filter((t) => t.renderResult).map((t) => t.name);
+    expect(withRenderResult).toEqual(["Agent", "StopAgent", "Tell"]);
+  });
+
+  it("registers Tell with exactly its two required params and no prompt snippet", () => {
+    const required = ["to", "message"] as const;
+    const tool = findTool(api, "Tell")!;
     const props = tool.parameters.properties as Record<string, SchemaJson>;
-    expect(Object.keys(props).sort()).toEqual(["agent_id", "message"]);
-    expect(tool.parameters.required).toEqual(["agent_id", "message"]);
+    expect(Object.keys(props).sort()).toEqual([...required].sort());
+    expect(tool.parameters.required).toEqual([...required]);
     expect(tool.promptSnippet).toBeUndefined();
     expect(tool.promptGuidelines).toBeUndefined();
   });
@@ -455,11 +460,11 @@ describe("child extension registration", () => {
     await withSubagentParent(parent, () => loadExtension(childApi.api));
 
     const childTools = childApi.tools.map((tool) => tool.name);
-    expect(childTools).toContain("MessageAgent");
+    expect(childTools).toContain("Tell");
     expect(childTools).toContain("AgentStatus");
     expect(childTools).not.toContain("Agent");
     expect(childTools).not.toContain("StopAgent");
-    expect(findTool(childApi, "MessageAgent")!.parameters.required).toEqual(["message"]);
+    expect(findTool(childApi, "Tell")!.parameters.required).toEqual(["to", "message"]);
     expect(childApi.listeners.some((listener) => listener.event === "session_start")).toBe(false);
 
     const parentApi = createMockExtensionAPI();
@@ -486,7 +491,7 @@ describe("constrained sampling — default OFF", () => {
     expect(tool!.parameters.required).toEqual(["prompt"]);
   });
 
-  for (const toolName of ["StopAgent", "MessageAgent"]) {
+  for (const toolName of ["StopAgent", "Tell"]) {
     it(`${toolName} has constrainedSampling (always)`, () => {
       const tool = findTool(api, toolName);
       expect(tool).toBeDefined();
@@ -497,7 +502,7 @@ describe("constrained sampling — default OFF", () => {
     });
   }
 
-  for (const toolName of ["StopAgent", "MessageAgent", "AgentStatus"]) {
+  for (const toolName of ["StopAgent", "Tell", "AgentStatus"]) {
     it(`${toolName} schema has additionalProperties: false`, () => {
       const tool = findTool(api, toolName);
       expect(tool).toBeDefined();

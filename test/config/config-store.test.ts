@@ -1098,7 +1098,7 @@ describe("ConfigStore compact conversation viewer preferences", () => {
       "codemode",
       "Agent",
       "StopAgent",
-      "MessageAgent",
+      "Tell",
     ]);
   });
 

@@ -51,7 +51,7 @@ export const DEFAULT_UNGROUPED_TOOLS: readonly string[] = [
   "codemode",
   "Agent",
   "StopAgent",
-  "MessageAgent",
+  "Tell",
 ];
 
 export const VALID_SYSTEM_PROMPT_MODES = new Set<string>(["replace", "inherit", "custom"]);
