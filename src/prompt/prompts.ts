@@ -5,7 +5,7 @@
  * EnvInfo is imported from types.ts — branch is a string (empty when unknown).
  */
 
-import type { EnvInfo } from "../types.ts";
+import { SHORT_ID_LENGTH, type EnvInfo } from "../types.ts";
 import type { AgentConfig, SystemPromptMode } from "../agents/types.ts";
 import type { SkillMeta, PreloadedSkill } from "./skill-loader.ts";
 import { formatSkillsForPrompt, type Skill } from "@earendil-works/pi-coding-agent";
@@ -69,12 +69,18 @@ export function buildAgentPrompt(
   env: EnvInfo,
   extras?: PromptExtras,
   mode: SystemPromptMode = "replace",
+  agentId?: string,
 ): string {
   const envLines = [
     "# Environment",
     `Working directory: ${cwd}`,
     env.isGitRepo ? "Git repository: yes" : "Not a git repository",
   ];
+  if (agentId) {
+    // The model needs its own id to tell itself apart from siblings when it
+    // addresses another agent (Send/Ask take a target id, not a name).
+    envLines.push(`Your agent id: ${agentId.slice(0, SHORT_ID_LENGTH)}`);
+  }
   if (env.isGitRepo && env.branch) {
     envLines.push(`Branch: ${env.branch}`);
   }

@@ -83,6 +83,7 @@ export function makeAgentRecord(overrides: AgentRecordOverrides = {}): AgentReco
 /** The partial ConfigStore projection the shell mock serves. */
 export interface MockShellStore {
   agent: Partial<SubagentsConfig["agent"]>;
+  workflows?: Partial<SubagentsConfig["workflows"]>;
   modelFor?: (type: string, parentModelId: string, agentConfig?: { model?: string }) => string;
   notifyToolsExpanded?: (expanded: boolean) => void;
 }
@@ -518,6 +519,7 @@ export interface FakeCtxOptions {
   mode?: "tui" | "rpc" | "json" | "print";
   hasUI?: boolean;
   cwd?: string;
+  sessionManager?: ExtensionContext["sessionManager"];
   modelRegistry?: ExtensionContext["modelRegistry"];
   model?: ExtensionContext["model"];
   scopedModels?: ExtensionContext["scopedModels"];

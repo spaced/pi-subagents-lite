@@ -8,6 +8,7 @@ import { Box, Container, Markdown, Spacer, Text, TruncatedText, type Component }
 import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import type { TextContent, ImageContent } from "@earendil-works/pi-ai";
 import type { SubagentMessageDetails } from "../agents/parent-message.ts";
+import type { SubagentAskDetails } from "../agents/messaging.ts";
 import type { Theme, ToolBg } from "./types.ts";
 import {
   buildStatsParts,
@@ -172,7 +173,7 @@ export function renderAgentToolResult(
 }
 
 /**
- * Result row for the agent tools that report one status line (StopAgent, MessageAgent):
+ * Result row for the agent tools that report one status line (StopAgent, Ask, Reply, Send):
  * pi's result text with the success/error mark. The mark comes from pi's render context,
  * not the result, because a thrown error reaches here as a failed call.
  */
@@ -234,6 +235,24 @@ export function renderSubagentMessage(
     }),
   );
   return container;
+}
+
+// --- Message renderer — subagent-ask ---
+
+/** Render a blocking actor ask: header, the question, and the reply hint. */
+export function renderSubagentAsk(
+  message: { content?: string | (TextContent | ImageContent)[]; details?: SubagentAskDetails },
+  _options: { expanded?: boolean },
+  theme: Theme,
+): Text {
+  const text = typeof message.content === "string" ? message.content : "";
+  // Content carries the model-facing header and the Request ID footer; the
+  // card shows only the question between them.
+  const body = text.replace(/^\[Ask from "[^"]*"\]\n\n/, "").split("\n\nRequest ID: ")[0];
+  const requestId = message.details?.requestId ?? "";
+  const sender = message.details?.sender ?? "subagent";
+  const hint = requestId ? theme.fg("dim", `Answer with Reply({ request_id: "${requestId}", answer: "..." })`) : "";
+  return new Text(`${theme.fg("accent", theme.bold(`Ask from ${sender}`))}\n${body}\n${hint}`, 0, 0);
 }
 
 // --- Message renderer — subagent-result ---

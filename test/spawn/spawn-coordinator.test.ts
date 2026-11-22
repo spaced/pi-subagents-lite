@@ -231,11 +231,11 @@ describe("SpawnCoordinator", () => {
         runInBackground: false,
       });
       const spawn = manager.getSpawnCalls()[0];
-      const activeTools = ["read", ...(initiallyActive ? ["MessageAgent"] : [])];
+      const activeTools = ["read", ...(initiallyActive ? ["Ask"] : [])];
       const child = childSession(activeTools);
       spawn.options.onSessionCreated?.(child.session);
 
-      activeTools.splice(0, activeTools.length, "read", ...(finallyActive ? ["MessageAgent"] : []));
+      activeTools.splice(0, activeTools.length, "read", ...(finallyActive ? ["Send"] : []));
       child.startAgent();
       queueMicrotask(() => manager.getGateResolver(spawn.id)?.("finished"));
 

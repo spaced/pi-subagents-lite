@@ -2,7 +2,7 @@
  * foreground-run.test.ts — the Workflow tool, end to end, through the seam the main agent uses.
  *
  * Every test enters at a caller-visible seam - a registered tool (`Workflow`, `AgentStatus`,
- * `StopAgent`, `MessageAgent`), the `/agents` command's real menu components, or a session
+ * `StopAgent`, `Send`), the `/agents` command's real menu components, or a session
  * listener - and the Workflow endpoint is the real HTTP protocol on a loopback socket (or
  * `fakeWorkflowFetch` where a test pushes frames itself or fake timers must own the clock).
  * Nothing from `src/` is imported or mocked, so a passing test means the definition on disk
@@ -2138,7 +2138,7 @@ describe("workflow runs on the shared management surfaces", () => {
     await beforeEnd(remote.streamOpened, pending, "the stream opened");
     const id = listedRunId(await run(executable(capture, "AgentStatus"), {}));
 
-    const result = await outcome(executable(capture, "MessageAgent"), { agent_id: id, message: "Focus on tests" });
+    const result = await outcome(executable(capture, "Send"), { to: id, message: "Focus on tests" });
     remote.releaseStream();
     await pending;
 

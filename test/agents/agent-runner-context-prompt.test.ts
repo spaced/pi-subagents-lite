@@ -37,6 +37,7 @@ describe("runAgent — context file gating", () => {
         contextFiles: [{ path: "AGENTS.md", content: "project instructions" }],
       }),
       expect.anything(),
+      undefined,
     );
   });
 
@@ -55,6 +56,7 @@ describe("runAgent — context file gating", () => {
       expect.anything(),
       expect.not.objectContaining({ contextFiles: expect.anything() }),
       expect.anything(),
+      undefined,
     );
   });
 
@@ -92,6 +94,7 @@ describe("runAgent — context file gating", () => {
       expect.anything(),
       expect.not.objectContaining({ contextFiles: expect.anything() }),
       expect.anything(),
+      undefined,
     );
   });
 
@@ -117,6 +120,7 @@ describe("runAgent — context file gating", () => {
         contextFiles: [{ path: "AGENTS.md", content: "project instructions" }],
       }),
       expect.anything(),
+      undefined,
     );
   });
 });
@@ -164,6 +168,7 @@ describe("runAgent — include_system_prompt overrides", () => {
       expect.anything(),
       expect.objectContaining({ parentSystemPrompt: "parent prompt content" }),
       "inherit",
+      undefined,
     );
   });
 
@@ -185,6 +190,7 @@ describe("runAgent — include_system_prompt overrides", () => {
       expect.anything(),
       expect.objectContaining({ parentSystemPrompt: "parent prompt content" }),
       "inherit",
+      undefined,
     );
   });
 
@@ -209,6 +215,7 @@ describe("runAgent — include_system_prompt overrides", () => {
       expect.anything(),
       expect.objectContaining({ customSystemPrompt: "My custom system prompt" }),
       "custom",
+      undefined,
     );
   });
 
@@ -229,6 +236,7 @@ describe("runAgent — include_system_prompt overrides", () => {
       expect.anything(),
       expect.anything(),
       "replace",
+      undefined,
     );
   });
 
@@ -251,6 +259,7 @@ describe("runAgent — include_system_prompt overrides", () => {
       expect.anything(),
       expect.not.objectContaining({ parentSystemPrompt: expect.anything() }),
       "replace",
+      undefined,
     );
   });
 });
@@ -438,6 +447,7 @@ describe("runAgent — system prompt modes", () => {
       expect.anything(),
       expect.anything(),
       "replace",
+      undefined,
     );
   });
 
@@ -459,6 +469,7 @@ describe("runAgent — system prompt modes", () => {
       expect.anything(),
       expect.objectContaining({ parentSystemPrompt: "parent prompt content" }),
       "inherit",
+      undefined,
     );
   });
 
@@ -489,6 +500,7 @@ describe("runAgent — system prompt modes", () => {
       expect.anything(),
       expect.not.objectContaining({ parentSystemPrompt: expect.anything() }),
       "inherit",
+      undefined,
     );
   });
 });
@@ -526,6 +538,7 @@ describe("runAgent — custom mode", () => {
       expect.anything(),
       expect.objectContaining({ customSystemPrompt: "My custom system prompt" }),
       "custom",
+      undefined,
     );
   });
 
@@ -551,6 +564,7 @@ describe("runAgent — custom mode", () => {
       expect.anything(),
       expect.not.objectContaining({ customSystemPrompt: expect.anything() }),
       "custom",
+      undefined,
     );
   });
 
@@ -571,6 +585,7 @@ describe("runAgent — custom mode", () => {
       expect.anything(),
       expect.not.objectContaining({ customSystemPrompt: expect.anything() }),
       "custom",
+      undefined,
     );
   });
 
