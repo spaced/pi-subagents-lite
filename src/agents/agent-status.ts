@@ -38,7 +38,7 @@ function bySettledDesc(a: AgentRecord, b: AgentRecord): number {
 /**
  * List text for non-empty agents: every in-progress agent in manager order, then
  * at most `limit` settled agents most-recently-settled first, with a summary line
- * when settled agents are hidden. Shared with MessageAgent's not-found report.
+ * when settled agents are hidden. Shared with Send's not-found report.
  */
 export function formatAgentStatusList(agents: AgentRecord[], limit: number): string {
   const active: AgentRecord[] = [];

@@ -1,15 +1,22 @@
 import { Type, type TSchema } from "typebox";
-import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type {
+  AgentToolUpdateCallback,
+  ExtensionAPI,
+  ExtensionCommandContext,
+  ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { getVisibleAgentInfos } from "./agents/agent-types.ts";
 import { formatSelectorDescription, AGENT_SELECTOR_HEADER } from "./selector-descriptions.ts";
-import { executeAgentTool, executeMessageAgentTool, executeStopAgentTool } from "./agents/tool-execution.ts";
+import { executeAgentTool, executeStopAgentTool } from "./agents/tool-execution.ts";
 import { executeAgentStatusTool } from "./agents/agent-status.ts";
-import { sendParentMessage, type SubagentMessageDetails } from "./agents/parent-message.ts";
+import { type SubagentMessageDetails } from "./agents/parent-message.ts";
+import { executeAskTool, executeReplyTool, executeSendTool, type SubagentAskDetails } from "./agents/messaging.ts";
 import {
   renderAgentToolCall,
   renderAgentToolResult,
   renderStatusLine,
   renderSubagentMessage,
+  renderSubagentAsk,
   registerAgentInvalidation,
 } from "./ui/renderer.ts";
 import { renderSubagentResultToggleable } from "./ui/subagent-result-toggle.ts";
@@ -54,7 +61,7 @@ export function registerAgentTool(pi: ExtensionAPI): void {
       description: optional(Type.String()),
       agent: optional(agentType),
       run_in_background: optional(
-        Type.Boolean({ description: "Request background execution; active MessageAgent tools force this on." }),
+        Type.Boolean({ description: "Request background execution; active Ask or Send tools force this on." }),
       ),
       worktree_path: optional(Type.String()),
       model: optional(Type.String({ description: "Override model as provider/modelId" })),
@@ -140,50 +147,96 @@ export function registerTools(pi: ExtensionAPI): void {
   registerCommandsAndMessages(pi);
 }
 
-/** Register just the shared communication tools without touching the parent shell. */
+/**
+ * Register the actor-based communication tools (Ask, Reply, Send) plus
+ * AgentStatus. Child sessions pass their SubagentParentContext, which adds
+ * the "parent" address; the parent shell gets no parent context.
+ */
 export function registerCommunicationTools(pi: ExtensionAPI, parent?: SubagentParentContext): void {
-  const executeMessage: typeof executeMessageAgentTool = (toolCallId, params, signal, onUpdate, ctx) => {
-    parent?.onBackgroundPromotion?.();
-    if (parent && params.agent_id == null) {
-      return sendParentMessage(parent, ctx, params.message);
-    }
-    return executeMessageAgentTool(
-      toolCallId,
-      params,
-      signal,
-      onUpdate,
-      ctx,
-      parent?.manager,
-      parent?.agentStatusLimit,
-    );
-  };
-
-  const messageAgentTool = {
-    name: "MessageAgent",
-    label: "MessageAgent",
+  const toParam = Type.String({
     description: parent
-      ? "Using this tool ensures the child runs in the background so the parent can act while you continue. The parent can steer you in reply at your next turn. Send only actionable updates. Omit agent_id or pass null to message the parent; provide an ID to message another managed agent. Final responses, including blockers and questions, are delivered automatically. Do not send routine progress, successful test results, or completion summaries."
-      : ".",
+      ? 'The target actor: "parent" or a subagent id from AgentStatus.'
+      : "The target subagent id from AgentStatus.",
+  });
+
+  const executeAsk = (
+    toolCallId: string,
+    params: Record<string, unknown>,
+    signal: AbortSignal | undefined,
+    onUpdate: AgentToolUpdateCallback | undefined,
+    ctx: ExtensionContext,
+  ) => executeAskTool(toolCallId, params, signal, onUpdate, ctx, parent);
+
+  const executeSend = (
+    toolCallId: string,
+    params: Record<string, unknown>,
+    signal: AbortSignal | undefined,
+    onUpdate: AgentToolUpdateCallback | undefined,
+    ctx: ExtensionContext,
+  ) => executeSendTool(toolCallId, params, signal, onUpdate, ctx, parent);
+
+  const askTool = {
+    name: "Ask",
+    label: "Ask",
+    description: parent
+      ? "Ask the parent or a sibling subagent a question and block until it answers with the Reply tool; the answer arrives as this tool's result. Use only when blocked on a decision, approval, or clarification only the target can provide. For non-blocking updates use Send; finish and return your result instead of asking about completion."
+      : "Ask a subagent a question and block until it answers with the Reply tool; the answer arrives as this tool's result. Use only when blocked on a decision only that subagent can provide. For non-blocking input use Send.",
     parameters: Type.Object(
       {
-        agent_id: parent
-          ? Type.Optional(
-              Type.Union([
-                Type.String({ description: "ID of another managed agent. Omit or pass null to message the parent." }),
-                Type.Null(),
-              ]),
-            )
-          : Type.String(),
-        message: Type.String(),
+        to: toParam,
+        question: Type.String({ description: "The question or decision request for the target" }),
       },
       { additionalProperties: false },
     ),
-    execute: executeMessage,
-    // The child schema permits omission; strict JSON schema requires all keys.
-    ...(!parent ? { constrainedSampling: CONSTRAINED_SAMPLING } : {}),
+    execute: executeAsk,
+    constrainedSampling: CONSTRAINED_SAMPLING,
     renderResult: renderStatusLine,
   };
-  pi.registerTool(messageAgentTool);
+  pi.registerTool(askTool);
+
+  const executeReply = (
+    toolCallId: string,
+    params: Record<string, unknown>,
+    _signal: AbortSignal | undefined,
+    _onUpdate: AgentToolUpdateCallback | undefined,
+    ctx: ExtensionContext,
+  ) => executeReplyTool(toolCallId, params, ctx);
+
+  const replyTool = {
+    name: "Reply",
+    label: "Reply",
+    description: "Answer a pending Ask addressed to this session. Use the request_id shown in the ask message.",
+    parameters: Type.Object(
+      {
+        request_id: Type.String({ description: "Request ID shown in the ask message" }),
+        answer: Type.String({ description: "The answer the asker should act on" }),
+      },
+      { additionalProperties: false },
+    ),
+    execute: executeReply,
+    constrainedSampling: CONSTRAINED_SAMPLING,
+    renderResult: renderStatusLine,
+  };
+  pi.registerTool(replyTool);
+
+  const sendTool = {
+    name: "Send",
+    label: "Send",
+    description: parent
+      ? 'Send a non-blocking message to the parent (to: "parent") or a sibling subagent (by id from AgentStatus); the target picks it up at its next turn boundary. Send only actionable updates: context the target needs, corrections, or new instructions. Do not send routine progress, successful test results, or completion summaries — your final result is delivered to the parent automatically.'
+      : "Send a non-blocking message to a subagent by its id from AgentStatus; a running target picks it up at its next turn boundary, a settled one with a live session is continued. Send only actionable input: new instructions, corrections, or context.",
+    parameters: Type.Object(
+      {
+        to: toParam,
+        message: Type.String({ description: "The message for the target" }),
+      },
+      { additionalProperties: false },
+    ),
+    execute: executeSend,
+    constrainedSampling: CONSTRAINED_SAMPLING,
+    renderResult: renderStatusLine,
+  };
+  pi.registerTool(sendTool);
 
   const executeStatus: typeof executeAgentStatusTool = (toolCallId, params, signal, onUpdate, ctx) => {
     return executeAgentStatusTool(
@@ -212,6 +265,10 @@ function registerCommandsAndMessages(pi: ExtensionAPI): void {
     const store = getStore();
     return renderSubagentMessage(message, theme, store.agent.modelDisplayStyle, store.agent.showCost);
   });
+
+  pi.registerMessageRenderer<SubagentAskDetails>("subagent-ask", (message, _options, theme) =>
+    renderSubagentAsk(message, _options, theme),
+  );
 
   // Message renderer — subagent-result (background agent completion)
   pi.registerMessageRenderer("subagent-result", (message, options, theme) => {

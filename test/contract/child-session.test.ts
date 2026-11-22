@@ -297,7 +297,9 @@ describe("contract: child extension reload across cwd", () => {
     });
     try {
       const tools = registryOf(session);
-      expect(tools).toContain("MessageAgent");
+      expect(tools).toContain("Ask");
+      expect(tools).toContain("Reply");
+      expect(tools).toContain("Send");
       expect(tools).toContain("AgentStatus");
       expect(tools).not.toContain("Agent");
       expect(tools).not.toContain("StopAgent");

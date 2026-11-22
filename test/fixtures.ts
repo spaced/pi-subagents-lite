@@ -86,6 +86,7 @@ export interface MockShellStore {
   agent: Partial<SubagentsConfig["agent"]>;
   /** What an Agent card and the viewer's header may show, as the store resolves it. */
   statsVisibility?: StatsVisibility;
+  workflows?: Partial<SubagentsConfig["workflows"]>;
   modelFor?: (type: string, parentModelId: string, agentConfig?: { model?: string }) => string;
   notifyToolsExpanded?: (expanded: boolean) => void;
 }
@@ -521,6 +522,7 @@ export interface FakeCtxOptions {
   mode?: "tui" | "rpc" | "json" | "print";
   hasUI?: boolean;
   cwd?: string;
+  sessionManager?: ExtensionContext["sessionManager"];
   modelRegistry?: ExtensionContext["modelRegistry"];
   model?: ExtensionContext["model"];
   scopedModels?: ExtensionContext["scopedModels"];

@@ -1,9 +1,11 @@
 /**
  * index.ts — Local subagents extension entry point.
  *
- * Tool schemas stay concise; the child-only MessageAgent description carries
- * routing guidance only when that tool is available. The model param is injected
- * via the tool_call listener. Config lives in ConfigStore (loaded from
+ * Actor-based communication: every session (parent and subagents) can Ask
+ * (blocking, answered via Reply), Send (fire-and-forget), and Reply to asks
+ * addressed to it, in any direction. Tool descriptions carry the routing
+ * guidance per shell (parent vs child). The model param is injected via the
+ * tool_call listener. Config lives in ConfigStore (loaded from
  * ~/.pi/agent/subagents-lite.json at session_start); tool execution and
  * menus read/write through it.
  */

@@ -5,7 +5,7 @@
 
 Sub-agents for [pi](https://pi.dev). Schema-first, minimal token overhead.
 
-Spawn custom agents in isolated sessions with their own tools, extensions, and model. Four tools (`Agent`, `StopAgent`, `MessageAgent`, and `AgentStatus`) use no description to minimize schema overhead. The tool names and parameter names, such as `run_in_background` and `worktree_path`, are part of the schema.
+Spawn custom agents in isolated sessions with their own tools, extensions, and model. The lifecycle tools (`Agent`, `StopAgent`, and `AgentStatus`) use no description to minimize schema overhead; the communication tools (`Ask`, `Reply`, and `Send`) carry their routing guidance in the description. The tool names and parameter names, such as `run_in_background` and `worktree_path`, are part of the schema.
 
 Foreground and background agents with detailed model configuration, concurrency, custom agent types, steering and continuation, cross-repo worktree support, configurable system prompt modes, a live widget and conversation viewer with cost tracking, and a watchdog for stuck agents.
 
@@ -54,16 +54,21 @@ The `/agents` menu covers active and settled agents (view, steer or continue, st
 
 - `Agent` spawns a sub-agent (see [Agent options](#agent-options) for parameters).
 - `StopAgent` stops a running or queued agent by ID. IDs come from the spawn result, the stop error, or `/agents`.
-- `MessageAgent` gives an existing agent more input by ID: a running one picks it up at its next turn boundary; a settled one continues with its own context if its session is live and a model concurrency slot is available. Subagents can also use it; omitting `agent_id` (or setting it to `null`) sends the message to their parent instead.
 - `AgentStatus` lists every running and queued agent, plus a configurable number of recently settled agents (default: twice the default concurrency). It tells the LLM not to poll for updates.
 
-Subagents receive `MessageAgent` and `AgentStatus` when this extension is loaded in their sessions, subject to their tool settings. Their active `MessageAgent` tool description explains parent routing and message discipline. They can list and message other managed subagents, but cannot spawn or stop agents. Parent-directed messages are submitted as steering input to a busy parent or as a follow-up for an idle parent; the child acknowledgement does not guarantee delivery. In the UI, messages show a `Message from …` heading with the model, thinking level, runtime statistics, and saved task description. Completion notifications still go only to the parent. If `MessageAgent` is active, the child is automatically backgrounded so the parent can handle its messages while it works; this overrides `run_in_background: false`.
+Communication is actor-based: every session — the parent and each subagent — can address the others as `"parent"` (child sessions only) or by agent ID.
+
+- `Ask({ to, question })` sends a question and **blocks** until the target answers with `Reply`; the answer arrives as the tool result. Use it when blocked on a decision, approval, or clarification only the target can provide.
+- `Send({ to, message })` is fire-and-forget: a running target picks it up at its next turn boundary; a settled one continues with its own context if its session is live and a model concurrency slot is available.
+- `Reply({ request_id, answer })` answers a pending `Ask` addressed to this session; the `request_id` is shown in the ask message.
+
+Subagents receive `Ask`, `Reply`, and `Send` when this extension is loaded in their sessions, subject to their tool settings. Their tool descriptions explain the `"parent"` address and message discipline. They can list and message other managed subagents, but cannot spawn or stop agents. Parent-directed `Ask` and `Send` are submitted as steering input to a busy parent or as a follow-up for an idle parent; the child acknowledgement for `Send` does not guarantee delivery. In the UI, parent-directed messages show a `Message from …` heading with the model, thinking level, runtime statistics, and saved task description, and asks show an `Ask from …` card with a `Reply` hint. Completion notifications still go only to the parent. If `Ask` or `Send` is active, the child is automatically backgrounded so the parent can answer while it works; this overrides `run_in_background: false`.
 
 Foreground agents keep the `Agent` tool call open until they finish and are stopped by the parent's interrupt. Background agents return immediately and do not inherit that interrupt, but can still be steered or stopped through the UI or tools.
 
 ### Steering and continuation
 
-Steer a running agent mid-task to redirect it: `Enter` in the conversation viewer, `Steer` in the `/agents` menu, or `MessageAgent` from the session agent. Settled agents (completed, turn-limited, aborted, stopped, or errored) can be continued from the conversation viewer, the `/agents` menu, or `MessageAgent`.
+Steer a running agent mid-task to redirect it: `Enter` in the conversation viewer, `Steer` in the `/agents` menu, or `Send` from the session agent. Settled agents (completed, turn-limited, aborted, stopped, or errored) can be continued from the conversation viewer, the `/agents` menu, or `Send`.
 
 ### Permission gates and other Subagent-aware extensions
 
@@ -146,7 +151,7 @@ Every agent whose frontmatter omits `tools` then starts with codemode active, ex
 - `prompt` (required) is the task text.
 - `description` is a short label for the widget, it defaults to the prompt's first line.
 - `agent` is the agent type; defaults to `general-purpose`.
-- `run_in_background` requests that the agent return without waiting for completion and notify the parent when done. If the child has `MessageAgent` active, it is backgrounded regardless of this parameter, including an explicit `false`.
+- `run_in_background` requests that the agent return without waiting for completion and notify the parent when done. If the child has `Ask` or `Send` active, it is backgrounded regardless of this parameter, including an explicit `false`.
 - `worktree_path` is a directory inside any git repository on disk. Relative paths resolve against the parent's working directory. See [Worktree paths and trust](#worktree-paths-and-trust).
 
 Completion notifications from subagents and Workflows start a new turn if the parent is idle, or give a busy parent a turn to read the result. Esc saves notifications already pending without restarting the interrupted turn.
@@ -216,7 +221,7 @@ Every call row reads the way pi writes that tool: `bash` shows `$ <command>` and
 
 `compactToolCalls` (default on) presents tool calls compactly. A run of two or more consecutive eligible calls — in the order the viewer already shows them, across turns — becomes one row such as `5 tools (read, grep, find)`.
 
-`ungroupedTools` (default `write`, `edit`, `replace`, `bash`, `codemode`, `Agent`, `StopAgent`, `MessageAgent`) names the tools the viewer keeps separate instead of folding into a run; such a call keeps its three-line block while its turn is being made.
+`ungroupedTools` (default `write`, `edit`, `replace`, `bash`, `codemode`, `Agent`, `StopAgent`, `Ask`, `Send`, `Reply`) names the tools the viewer keeps separate instead of folding into a run; such a call keeps its three-line block while its turn is being made.
 
 Everything above a visible model reply is a finished turn. A finished turn whose calls took more than one position collapses into one row such as `4 tools (bash, read, grep)`, ungrouped blocks included; click it to open that turn's layout beneath and click again to close. A one-call turn is left alone: a single tool is never summarized.
 

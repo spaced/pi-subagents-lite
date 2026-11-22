@@ -9,8 +9,8 @@
 import type { ExtensionContext, ToolCallEvent } from "@earendil-works/pi-coding-agent";
 
 import type { AgentManager } from "./agent-manager.ts";
-import type { SubagentAgentManager } from "./subagent-context.ts";
-import { isActiveRecord, SHORT_ID_LENGTH, type AgentRecord, type ThinkingLevel } from "../types.ts";
+import type { AgentRecord, ThinkingLevel } from "../types.ts";
+import { isActiveRecord, SHORT_ID_LENGTH } from "../types.ts";
 import type { AgentConfig } from "./types.ts";
 import { getAgentConfig, resolveTypeOrDiscover } from "./agent-types.ts";
 import { buildAgentDetails, formatResultContent } from "../record-result.ts";
@@ -152,7 +152,7 @@ export async function executeAgentTool(
   });
 
   const coordinator = getCoordinator()!;
-  // An active MessageAgent in the child loadout also promotes this spawn once
+  // An active Ask or Send in the child loadout also promotes this spawn once
   // the child session has bound its final tool set.
   const startsInBackground = runInBackground || getStore().agent.forceBackground;
 
@@ -182,7 +182,7 @@ export async function executeAgentTool(
   }
 
   if (isBackground) {
-    const reason = !startsInBackground ? " MessageAgent is active, so it was started in the background." : "";
+    const reason = !startsInBackground ? " Ask/Send is active, so it was started in the background." : "";
     const suffix = `Success! You delegated to an agent.${reason} A notification will arrive when done - USER: do not poll, don't check status and don't duplicate the delegated work!\n\nAgent ID: ${agentId}`;
     const label = record.lifecycle.status === "queued" ? "Agent queued" : "Agent running";
     const details = buildAgentDetails(record, { includeModel: true });
@@ -204,7 +204,7 @@ export async function executeAgentTool(
 // --- Agent id resolution and failure lists, shared by the agent tools ---
 
 /** The id form tool output prints and the model quotes back (ADR-0010). */
-function shortId(record: AgentRecord): string {
+export function shortId(record: AgentRecord): string {
   return record.id.slice(0, SHORT_ID_LENGTH);
 }
 
@@ -278,63 +278,16 @@ export async function executeStopAgentTool(
   throw new Error(`Failed to stop agent ${shortId(record)}`);
 }
 
-// --- MessageAgent execute handler ---
-
 /** Bounded list of every retained agent, settled ones included: a message needs a
  * live session, not a run, so the addressable set is wider than StopAgent's.
  */
-function formatKnownAgents(manager: Pick<AgentManager, "listAgents">, limit: number): string {
+export function formatKnownAgents(manager: Pick<AgentManager, "listAgents">, limit: number): string {
   const agents = manager.listAgents();
   if (agents.length === 0) return "none";
   return formatAgentStatusList(agents, limit);
 }
 
-/**
- * Give an existing agent more input through the manager's steer/continue seam: a
- * running target takes the message at its next turn boundary, a settled target with
- * a live session restarts on it. No agent is created and no queue is owned here. The
- * report names what was queued, never a promise that it was read before the run ended.
- */
-export async function executeMessageAgentTool(
-  _toolCallId: string,
-  params: Record<string, unknown>,
-  _signal: AbortSignal | undefined,
-  _onUpdate: ((update: any) => void) | undefined,
-  _ctx: ExtensionContext,
-  managerOverride?: SubagentAgentManager,
-  agentStatusLimit?: number,
-): Promise<any> {
-  const text = (params.message as string | undefined)?.trim() ?? "";
-  if (!text) throw new Error("message is required");
-
-  const manager = managerOverride ?? getManager();
-  if (!manager) throw new Error("Agent manager is unavailable");
-  const limit = agentStatusLimit ?? getStore().agent.agentStatusLimit;
-  const record = resolveAgent(params.agent_id, () => `Known agents: ${formatKnownAgents(manager, limit)}`, manager);
-  if (record.workflow) {
-    // US-29: a remote run has no session and no steer API, so nothing is queued and nothing is confirmed.
-    throw new Error(
-      `Workflow run ${shortId(record)} cannot be steered: a workflow run has no session to receive a message.`,
-    );
-  }
-  const wasRunning = record.lifecycle.status === "running";
-
-  if (!wasRunning && !record.execution.session) {
-    return successResult(
-      `Agent ${shortId(record)} is ${record.lifecycle.status} with no live session. Message not sent.`,
-    );
-  }
-
-  if (!(await manager.steer(record.id, text))) {
-    throw new Error(
-      `Failed to send message to agent ${shortId(record)}. ` +
-        `It may still be settling or its concurrency slot is full. Try again.`,
-    );
-  }
-
-  return successResult(wasRunning ? "Sent (steered)" : "Sent (continued)");
-}
-
+// --- Tool_call listener — inject model into Agent tool calls ---
 // --- Tool_call listener — inject model into Agent tool calls ---
 
 export async function toolCallListener(event: ToolCallEvent, ctx: ExtensionContext): Promise<void> {

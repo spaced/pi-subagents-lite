@@ -404,6 +404,7 @@ async function buildPrompt(
   settingsManager: SettingsManager,
   systemPromptMode: SystemPromptMode = "replace",
   resolverExtras: Pick<PromptExtras, "parentSystemPrompt" | "customSystemPrompt" | "contextFiles"> = {},
+  agentId?: string,
 ): Promise<string> {
   const extras: PromptExtras = { ...resolverExtras };
   // Only a name list needs the pool: `skills: true` is Pi's own listing. One resolution serves both
@@ -420,11 +421,11 @@ async function buildPrompt(
     }
   }
   if (agentConfig) {
-    return buildAgentPrompt(agentConfig, cwd, env, extras, systemPromptMode);
+    return buildAgentPrompt(agentConfig, cwd, env, extras, systemPromptMode, agentId);
   }
   const fallback = DEFAULT_AGENTS.get("general-purpose");
   if (!fallback) throw new Error(`No fallback config available for unknown type "${type}"`);
-  return buildAgentPrompt({ ...fallback, name: type }, cwd, env, extras, systemPromptMode);
+  return buildAgentPrompt({ ...fallback, name: type }, cwd, env, extras, systemPromptMode, agentId);
 }
 
 function buildExtToolMap(extensions: Array<{ path: string; tools: Map<string, unknown> }>) {
@@ -867,6 +868,7 @@ export async function createChildSession(
         settingsManager,
         mode,
         promptExtras,
+        options.agentId,
       );
       const { loader, reloadAndMap } = createResourceLoader(
         config,
