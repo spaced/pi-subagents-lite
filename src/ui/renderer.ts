@@ -190,7 +190,7 @@ export function renderAgentToolResult(
 }
 
 /**
- * Result row for the agent tools that report one status line (StopAgent, MessageAgent):
+ * Result row for the agent tools that report one status line (StopAgent, Tell):
  * pi's result text with the success/error mark. The mark comes from pi's render context,
  * not the result, because a thrown error reaches here as a failed call.
  */
@@ -220,7 +220,6 @@ export function renderSubagentMessage(
           .map((part) => part.text)
           .join("\n");
   const sender = message.details?.sender;
-  const header = sender ? `[Subagent "${sender}" message]\n\n` : "";
   const type = message.details?.type ?? "";
   const description = message.details?.description ?? sender ?? "";
   const name = getDisplayName(type, type || "Agent");
@@ -236,7 +235,7 @@ export function renderSubagentMessage(
     theme,
     modelDisplayStyle,
   );
-  const body = header && text.startsWith(header) ? text.slice(header.length) : text;
+  const body = text;
   const stats = message.details?.turnCount != null ? buildStatsLine(message.details, theme, showCost) : "";
   const metadata = [tag && theme.fg("dim", tag), stats].filter(Boolean).join("·");
   const heading = [title, metadata && `  ${metadata}`, description && `  ${theme.fg("text", description)}`]

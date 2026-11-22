@@ -430,3 +430,56 @@ Current working directory: /tmp`;
     expect(result).toContain("<available_skills>");
   });
 });
+
+describe("buildAgentPrompt — agent identity", () => {
+  it("renders the short agent id when one is provided", () => {
+    const result = buildAgentPrompt(baseConfig, "/test/cwd", env, {}, "replace", "abcdef12-3456-7890");
+
+    expect(result).toContain("Your agent id: abcdef12");
+  });
+
+  it("renders no agent id line when none is provided", () => {
+    const result = buildAgentPrompt(baseConfig, "/test/cwd", env, {}, "replace");
+
+    expect(result).not.toContain("Your agent id:");
+  });
+
+  it("renders the parent actor id when one is provided", () => {
+    const result = buildAgentPrompt(
+      baseConfig,
+      "/test/cwd",
+      env,
+      {},
+      "replace",
+      "abcdef12-3456-7890-abcd-ef1234567890",
+      "e5f6g7h8",
+    );
+
+    expect(result).toContain("Your agent id: abcdef12");
+    expect(result).toContain("Your parent actor id: e5f6g7h8");
+  });
+
+  it("renders no parent actor id line when none is provided", () => {
+    const result = buildAgentPrompt(
+      baseConfig,
+      "/test/cwd",
+      env,
+      {},
+      "replace",
+      "abcdef12-3456-7890-abcd-ef1234567890",
+    );
+
+    expect(result).not.toContain("Your parent actor id:");
+  });
+
+  it("includes the agent id in every prompt mode", () => {
+    const id = "abcdef12-3456-7890";
+    const replace = buildAgentPrompt(baseConfig, "/test/cwd", env, {}, "replace", id);
+    const inherit = buildAgentPrompt(baseConfig, "/test/cwd", env, { parentSystemPrompt: "parent" }, "inherit", id);
+    const custom = buildAgentPrompt(baseConfig, "/test/cwd", env, { customSystemPrompt: "custom" }, "custom", id);
+
+    for (const prompt of [replace, inherit, custom]) {
+      expect(prompt).toContain("Your agent id: abcdef12");
+    }
+  });
+});

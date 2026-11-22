@@ -30,6 +30,7 @@ import { type EnvInfo, type RunCallbacks, type RunTunables, SHORT_ID_LENGTH } fr
 import type { SubagentType, SystemPromptMode } from "./types.ts";
 import { getManager, getStore } from "../shell.ts";
 import { withSubagentParent } from "./subagent-context.ts";
+import { getParentActorId } from "./actor-id.ts";
 import { BUILTIN_EXTENSION_FACTORIES } from "./builtin-extensions.ts";
 import { disposeChildSession } from "./session-teardown.ts";
 import { announceChildSessionBound, announceChildSessionCreated } from "./child-announcements.ts";
@@ -399,6 +400,8 @@ async function buildPrompt(
   settingsManager: SettingsManager,
   systemPromptMode: SystemPromptMode = "inherit",
   resolverExtras: Pick<PromptExtras, "parentSystemPrompt" | "customSystemPrompt" | "contextFiles"> = {},
+  agentId?: string,
+  parentActorId?: string,
 ): Promise<string> {
   const extras: PromptExtras = { ...resolverExtras };
   // Only a name list needs the pool: `skills: true` is Pi's own listing. One resolution serves both
@@ -415,11 +418,11 @@ async function buildPrompt(
     }
   }
   if (agentConfig) {
-    return buildAgentPrompt(agentConfig, cwd, env, extras, systemPromptMode);
+    return buildAgentPrompt(agentConfig, cwd, env, extras, systemPromptMode, agentId, parentActorId);
   }
   const fallback = DEFAULT_AGENTS.get("general-purpose");
   if (!fallback) throw new Error(`No fallback config available for unknown type "${type}"`);
-  return buildAgentPrompt({ ...fallback, name: type }, cwd, env, extras, systemPromptMode);
+  return buildAgentPrompt({ ...fallback, name: type }, cwd, env, extras, systemPromptMode, agentId, parentActorId);
 }
 
 function buildExtToolMap(extensions: Array<{ path: string; tools: Map<string, unknown> }>) {
@@ -862,6 +865,8 @@ export async function createChildSession(
         settingsManager,
         mode,
         promptExtras,
+        options.agentId,
+        getParentActorId(ctx.sessionManager.getSessionId()),
       );
       const { loader, reloadAndMap } = createResourceLoader(
         config,

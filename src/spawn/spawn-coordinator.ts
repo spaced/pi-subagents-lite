@@ -28,7 +28,7 @@ export interface SpawnIntent extends SpawnConfig {
   runInBackground: boolean;
   /**
    * Parent run's interrupt signal. The coordinator detaches it if the child
-   * later promotes itself to background through MessageAgent.
+   * later promotes itself to background through Tell.
    */
   signal?: AbortSignal;
   /** Narrowed to required — all callers resolve this before spawn. */
@@ -137,7 +137,11 @@ export class SpawnCoordinator {
       onSessionCreated: (session) => {
         if (runInBackground) return;
         unsubscribeAgentStart = session.subscribe((event) => {
-          if (event.type === "agent_start" && session.getActiveToolNames().includes("MessageAgent")) {
+          // A child that tells its parent needs the parent unblocked to read
+          // the message (a foreground child's parent is parked in the Agent
+          // tool), so promote first.
+          const active = session.getActiveToolNames();
+          if (event.type === "agent_start" && active.includes("Tell")) {
             promoteToBackground();
           }
         });

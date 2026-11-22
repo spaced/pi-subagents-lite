@@ -1,10 +1,16 @@
 import { Type, type TSchema } from "typebox";
-import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type {
+  AgentToolUpdateCallback,
+  ExtensionAPI,
+  ExtensionCommandContext,
+  ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { getVisibleAgentInfos } from "./agents/agent-types.ts";
 import { formatSelectorDescription, AGENT_SELECTOR_HEADER } from "./selector-descriptions.ts";
-import { executeAgentTool, executeMessageAgentTool, executeStopAgentTool } from "./agents/tool-execution.ts";
+import { executeAgentTool, executeStopAgentTool } from "./agents/tool-execution.ts";
 import { executeAgentStatusTool } from "./agents/agent-status.ts";
-import { sendParentMessage, type SubagentMessageDetails } from "./agents/parent-message.ts";
+import { type SubagentMessageDetails } from "./agents/parent-message.ts";
+import { executeTellTool } from "./agents/messaging.ts";
 import {
   renderAgentToolCall,
   renderAgentToolResult,
@@ -54,7 +60,7 @@ export function registerAgentTool(pi: ExtensionAPI): void {
       description: optional(Type.String()),
       agent: optional(agentType),
       run_in_background: optional(
-        Type.Boolean({ description: "Request background execution; active MessageAgent tools force this on." }),
+        Type.Boolean({ description: "Request background execution; the Tell tool forces this on." }),
       ),
       worktree_path: optional(Type.String()),
     },
@@ -138,50 +144,44 @@ export function registerTools(pi: ExtensionAPI): void {
   registerCommandsAndMessages(pi);
 }
 
-/** Register just the shared communication tools without touching the parent shell. */
+/**
+ * Register the actor-based communication tool (Tell) plus AgentStatus. Child
+ * sessions pass their SubagentParentContext, which adds the "parent" address;
+ * the parent shell gets no parent context.
+ */
 export function registerCommunicationTools(pi: ExtensionAPI, parent?: SubagentParentContext): void {
-  const executeMessage: typeof executeMessageAgentTool = (toolCallId, params, signal, onUpdate, ctx) => {
-    parent?.onBackgroundPromotion?.();
-    if (parent && params.agent_id == null) {
-      return sendParentMessage(parent, ctx, params.message);
-    }
-    return executeMessageAgentTool(
-      toolCallId,
-      params,
-      signal,
-      onUpdate,
-      ctx,
-      parent?.manager,
-      parent?.agentStatusLimit,
-    );
-  };
-
-  const messageAgentTool = {
-    name: "MessageAgent",
-    label: "MessageAgent",
+  const toParam = Type.String({
     description: parent
-      ? "Using this tool ensures the child runs in the background so the parent can act while you continue. The parent can steer you in reply at your next turn. Send only actionable updates. Omit agent_id or pass null to message the parent; provide an ID to message another managed agent. Final responses, including blockers and questions, are delivered automatically. Do not send routine progress, successful test results, or completion summaries."
-      : ".",
+      ? 'The target actor: "parent" or a subagent id from AgentStatus.'
+      : "The target subagent id from AgentStatus.",
+  });
+
+  const executeTell = (
+    toolCallId: string,
+    params: Record<string, unknown>,
+    signal: AbortSignal | undefined,
+    onUpdate: AgentToolUpdateCallback | undefined,
+    ctx: ExtensionContext,
+  ) => executeTellTool(toolCallId, params, signal, onUpdate, ctx, parent);
+
+  const tellTool = {
+    name: "Tell",
+    label: "Tell",
+    description: parent
+      ? 'Tell the parent (to: "parent") or a sibling subagent (by id from AgentStatus) a message; the target picks it up when its current turn ends. Tell only actionable input: new instructions, corrections, or context. Do not send routine progress, successful test results, or completion summaries — your final result is delivered to the parent automatically.'
+      : "Tell a subagent a message by its id from AgentStatus; a running target picks it up when its current turn ends, a settled one with a live session is continued. Tell only actionable input: new instructions, corrections, or context.",
     parameters: Type.Object(
       {
-        agent_id: parent
-          ? Type.Optional(
-              Type.Union([
-                Type.String({ description: "ID of another managed agent. Omit or pass null to message the parent." }),
-                Type.Null(),
-              ]),
-            )
-          : Type.String(),
-        message: Type.String(),
+        to: toParam,
+        message: Type.String({ description: "The message for the target" }),
       },
       { additionalProperties: false },
     ),
-    execute: executeMessage,
-    // The child schema permits omission; strict JSON schema requires all keys.
-    ...(!parent ? { constrainedSampling: CONSTRAINED_SAMPLING } : {}),
+    execute: executeTell,
+    constrainedSampling: CONSTRAINED_SAMPLING,
     renderResult: renderStatusLine,
   };
-  pi.registerTool(messageAgentTool);
+  pi.registerTool(tellTool);
 
   const executeStatus: typeof executeAgentStatusTool = (toolCallId, params, signal, onUpdate, ctx) => {
     return executeAgentStatusTool(

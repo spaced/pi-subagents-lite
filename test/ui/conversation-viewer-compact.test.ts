@@ -199,16 +199,7 @@ function openCompactView(messages: Array<TestMessage | TestSourceRow>, view: Com
   const tui = asTui({ terminal: { rows: view.rows ?? 40, cols: 120 }, requestRender: mockRequestRender });
   return new ConversationViewer(tui, session, record, view.theme ?? defaultTheme, vi.fn(), {
     compactToolCalls: view.compact,
-    ungroupedTools: view.ungrouped ?? [
-      "write",
-      "edit",
-      "replace",
-      "bash",
-      "codemode",
-      "Agent",
-      "StopAgent",
-      "MessageAgent",
-    ],
+    ungroupedTools: view.ungrouped ?? ["write", "edit", "replace", "bash", "codemode", "Agent", "StopAgent", "Tell"],
     keybindings: view.keybindings,
     toolDisplay: { isExpanded: () => view.flag?.expanded ?? false, ...view.toolDisplay },
   });

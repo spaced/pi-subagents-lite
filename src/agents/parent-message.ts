@@ -38,10 +38,12 @@ export async function sendParentMessage(
     ...(model ? { modelName: model.name, modelId: model.id } : {}),
     ...(thinking ? { thinkingLevel: thinking } : {}),
   };
+  // The caller formats the text with the sender's actor id (`[Tell from …]`);
+  // it is delivered as-is so the parent's model always sees who told it.
   parent.pi.sendMessage(
     {
       customType: "subagent-message",
-      content: `[Subagent "${sender}" message]\n\n${text}`,
+      content: text,
       details,
       display: true,
     },

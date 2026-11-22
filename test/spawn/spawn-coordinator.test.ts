@@ -225,17 +225,17 @@ describe("SpawnCoordinator", () => {
       const coordinator = new SpawnCoordinator(manager);
       const spawnPromise = coordinator.spawn(mockPiApi, ctx, {
         type: "builder",
-        prompt: "ask parent if blocked",
+        prompt: "tell parent if blocked",
         description: "Can message parent",
         graceTurns: 6,
         runInBackground: false,
       });
       const spawn = manager.getSpawnCalls()[0];
-      const activeTools = ["read", ...(initiallyActive ? ["MessageAgent"] : [])];
+      const activeTools = ["read", ...(initiallyActive ? ["Tell"] : [])];
       const child = childSession(activeTools);
       spawn.options.onSessionCreated?.(child.session);
 
-      activeTools.splice(0, activeTools.length, "read", ...(finallyActive ? ["MessageAgent"] : []));
+      activeTools.splice(0, activeTools.length, "read", ...(finallyActive ? ["Tell"] : []));
       child.startAgent();
       queueMicrotask(() => manager.getGateResolver(spawn.id)?.("finished"));
 

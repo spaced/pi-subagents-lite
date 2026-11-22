@@ -409,7 +409,7 @@ export async function showSpawnAgentMenu(ctx: ExtensionCommandContext, modelOpti
               });
 
               if (result.isBackground && !background) {
-                ctx.ui.notify("MessageAgent is active, so this agent was started in the background.", "info");
+                ctx.ui.notify("Tell is active, so this agent was started in the background.", "info");
               }
               getWidget()?.update();
             } catch (err) {
@@ -450,7 +450,7 @@ export async function showSpawnAgentMenu(ctx: ExtensionCommandContext, modelOpti
         id: "background",
         label: "Background",
         currentValue: currentBackground ? "ON" : "OFF",
-        description: "Run in background; children with MessageAgent active are always backgrounded.",
+        description: "Run in background; children with Tell active are always backgrounded.",
         values: ["ON", "OFF"],
       },
       ...(inGitRepo
