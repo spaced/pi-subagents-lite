@@ -9,6 +9,14 @@ Spawn custom agents in isolated sessions with their own tools, extensions, and m
 
 Foreground and background agents with detailed model configuration, concurrency, custom agent types, steering and continuation, cross-repo worktree support, configurable system prompt modes, a live widget and conversation viewer with cost tracking, and a watchdog for stuck agents.
 
+## Differences from upstream
+
+Fork of [AlexParamonov/pi-subagents-lite](https://github.com/AlexParamonov/pi-subagents-lite) (remote `upstream`) — child sessions resolve tools exactly like a normal pi session (`loadToolsImplicitly`), load pi's built-in extensions, and terminate through one idempotent disposal path. The lite design drops pi-vault's scheduling, join modes, and chains.
+
+On top of upstream:
+
+- **Actor-based communication replaces `MessageAgent`.** Every session — the parent and each subagent — can address the others with `Tell({ to, message })`, fire-and-forget, delivered when the target finishes its current turn; every message carries the sender's actor id. See [Agent tools](#agent-tools).
+
 ## Install
 
 Requires Node.js >= 22.19.0 and pi >= 1.5.1.
